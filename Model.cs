@@ -10,7 +10,7 @@ public class Machine {
     public override string ToString() { return Name + " · " + Number; }
 }
 public class Ticket {
-    public int Id; public long MaxOwner;
+    public int Id; public long MaxOwner, TelegramOwner;
     public string Machine, Description, Kind, Priority, Status, Worker;
     public string Cause, Work, Parts;
     public decimal Hours; public bool Scheduled;

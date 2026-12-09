@@ -40,7 +40,7 @@ partial class Desk : Form {
 
     public Desk(string path) {
         this.path = path;
-        shop = Shop.Load(path); StartClock(); EnableMax();
+        shop = Shop.Load(path); StartClock(); EnableTelegram();
         Text = "Цифровой цех — ремонты и ТО";
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1280, 800);

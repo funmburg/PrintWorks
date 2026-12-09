@@ -12,8 +12,11 @@ static class Verify {
             bot.Answer(10,"1","/new");bot.Answer(10,"2","P-101");bot.Answer(10,"3","1");
             int initial=bot.Tickets.Count;
             string confirmation=bot.Answer(10,"4","Застряла бумага");bot.Save(file);bot=Shop.Load(file);
-            if(bot.Answer(10,"4","Застряла бумага")!=confirmation || bot.Tickets.Count!=initial+1 || bot.Tickets[initial].Priority!="Авария")throw new Exception("MAX duplicate or wrong priority");
-            if(!bot.Answer(10,"5","/my").Contains("№"+bot.Tickets[initial].Id) || bot.Answer(11,"6","/my").Contains("№"))throw new Exception("MAX ownership");
+            if(bot.Answer(10,"4","Застряла бумага")!=confirmation || bot.Tickets.Count!=initial+1 || bot.Tickets[initial].Priority!="Авария")throw new Exception("Telegram duplicate or wrong priority");
+            if(!bot.Answer(10,"5","/my").Contains("№"+bot.Tickets[initial].Id) || bot.Answer(11,"6","/my").Contains("№"))throw new Exception("Telegram ownership");
+            bot.Tickets[0].MaxOwner=77;
+            if(bot.Answer(77,"legacy","/my").Contains("№"))throw new Exception("Legacy MAX ownership");
+            if(Desk.CommandText("/new@OtherBot","FactoryBot")!=null || Desk.CommandText("/new@factorybot","FactoryBot")!="/new")throw new Exception("Telegram command targeting");
             var group=Shop.Load(file);
             int before=group.Tickets.Count;
             if(group.Answer(10,-123,"a","обычный разговор",null)!=null)throw new Exception("Group noise");
