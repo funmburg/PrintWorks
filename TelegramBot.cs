@@ -89,13 +89,8 @@ partial class Desk {
         if(!System.Text.RegularExpressions.Regex.IsMatch(token,@"\A[0-9]+:[A-Za-z0-9_-]+\z")){
             MessageBox.Show("Проверьте формат токена Telegram.");return;
         }
-        var users=new HashSet<long>();
-        foreach(string str in (Environment.GetEnvironmentVariable("PRINTWORKS_TELEGRAM_USERS")??"").Split(',')){
-            long user;if(Int64.TryParse(str.Trim(),out user)&&user>0)users.Add(user);
-        }
-        if(users.Count==0){MessageBox.Show("Для Telegram укажите ID сотрудников в PRINTWORKS_TELEGRAM_USERS.");return;}
         FormClosing+=(s,e)=>botClosing=true;
-        Shown+=(s,e)=>{var thread=new Thread(()=>PollTelegram(token,users)){IsBackground=true};thread.Start();};
+        Shown+=(s,e)=>{var thread=new Thread(()=>PollTelegram(token)){IsBackground=true};thread.Start();};
     }
     void PersistBot(Action action){
         try{action();shop.Save(path);}
@@ -122,7 +117,7 @@ partial class Desk {
         return command.Substring(0, at) + (split < 0 ? "" : text.Substring(split));
     }
 
-    void ProcessUpdate(string token, string username, HashSet<long> users, IDictionary<string,object> update) {
+    void ProcessUpdate(string token, string username, IDictionary<string,object> update) {
         var message = Obj(update, "message");
         var sender = Obj(message, "from");
         var chat = Obj(message, "chat");
@@ -137,30 +132,25 @@ partial class Desk {
         string mid = Val(message, "message_id");
         long dialogChat = group ? chatId : 0;
         var outgoing = new Dictionary<string,object>();
-        if (!group && input.Trim() == "/id") {
-            outgoing["text"] = "Ваш Telegram ID: " + uid;
-        } else {
-            if (!users.Contains(uid)) return;
-            string replyTo = Val(Obj(message, "reply_to_message"), "message_id");
-            string eventId = Val(update,"update_id");
-            bool question = false;
-            string reply = (string)Invoke(new Func<string>(() => {
-                if (group && !shop.AcceptGroup(uid,dialogChat,eventId,input,replyTo)) return null;
-                string result = null;
-                var d = shop.DialogFor(uid,dialogChat);
-                if (d != null && d.LastEvent == eventId) result = d.LastReply;
-                else PersistBot(() => result = shop.Answer(uid,dialogChat,eventId,input,replyTo));
-                string cmd = input.Trim().ToLowerInvariant();
-                question = group && shop.DialogFor(uid,dialogChat).Step != null && cmd != "/my" && cmd != "/help";
-                return result;
-            }));
-            if (reply == null) return;
-            outgoing["text"] = reply;
-            if (group) {
-                outgoing["reply_parameters"] = new {message_id = int.Parse(mid)};
-                if (question) outgoing["reply_markup"] = new {force_reply = true, selective = true};
-                if (message.ContainsKey("message_thread_id")) outgoing["message_thread_id"] = message["message_thread_id"];
-            }
+        string replyTo = Val(Obj(message, "reply_to_message"), "message_id");
+        string eventId = Val(update,"update_id");
+        bool question = false;
+        string reply = (string)Invoke(new Func<string>(() => {
+            if (group && !shop.AcceptGroup(uid,dialogChat,eventId,input,replyTo)) return null;
+            string result = null;
+            var d = shop.DialogFor(uid,dialogChat);
+            if (d != null && d.LastEvent == eventId) result = d.LastReply;
+            else PersistBot(() => result = shop.Answer(uid,dialogChat,eventId,input,replyTo));
+            string cmd = input.Trim().ToLowerInvariant();
+            question = group && shop.DialogFor(uid,dialogChat).Step != null && cmd != "/my" && cmd != "/help";
+            return result;
+        }));
+        if (reply == null) return;
+        outgoing["text"] = reply;
+        if (group) {
+            outgoing["reply_parameters"] = new {message_id = int.Parse(mid)};
+            if (question) outgoing["reply_markup"] = new {force_reply = true, selective = true};
+            if (message.ContainsKey("message_thread_id")) outgoing["message_thread_id"] = message["message_thread_id"];
         }
         outgoing["chat_id"] = chatId;
         var sent = TelegramRequest(token,"sendMessage",new JavaScriptSerializer().Serialize(outgoing));
@@ -171,7 +161,7 @@ partial class Desk {
         }
     }
 
-    void PollTelegram(string token, HashSet<long> users) {
+    void PollTelegram(string token) {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
         string username = null;
         long offset = 0;
@@ -198,7 +188,7 @@ partial class Desk {
                 foreach (var raw in (System.Collections.IEnumerable)batch["result"]) {
                     var update = (IDictionary<string,object>)raw;
                     long next = long.Parse(Val(update,"update_id")) + 1;
-                    try { ProcessUpdate(token,username,users,update); }
+                    try { ProcessUpdate(token,username,update); }
                     catch (WebException e) {
                         var response = e.Response as HttpWebResponse;
                         // A deleted reply target or a blocked bot cannot receive this answer.
